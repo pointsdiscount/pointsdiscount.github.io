@@ -80,13 +80,13 @@
       font-variant-numeric: tabular-nums;
       direction: ltr;
     }
-    .working {
+    .minimum-reason {
       margin: 12px 0 0;
       color: #697684;
       font-size: .82rem;
       line-height: 1.8;
     }
-    .working[hidden] { display: none; }
+    .minimum-reason[hidden] { display: none; }
     .reset {
       width: 100%;
       min-height: 50px;
@@ -121,11 +121,7 @@
     <section class="result-box" aria-live="polite" aria-atomic="true">
       <p class="result-label">الخصم</p>
       <output id="result"></output>
-      <p id="working" class="working" hidden>
-        <span>الأوردر بعد التقريب لأسفل: <bdi id="order-part"></bdi></span><br>
-        <span>النقاط بعد التقريب لأسفل: <bdi id="points-part"></bdi></span><br>
-        <span id="reason" hidden></span>
-      </p>
+      <p id="minimum-reason" class="minimum-reason" hidden></p>
     </section>
     <button id="reset" class="reset" type="button">مسح</button>
   </main>
@@ -133,10 +129,7 @@
     const orderInput = document.getElementById('order-total');
     const pointsInput = document.getElementById('customer-points');
     const result = document.getElementById('result');
-    const working = document.getElementById('working');
-    const orderPart = document.getElementById('order-part');
-    const pointsPart = document.getElementById('points-part');
-    const reason = document.getElementById('reason');
+    const reason = document.getElementById('minimum-reason');
 
     function readAmount(value) {
       const normalized = value
@@ -160,9 +153,7 @@
       const points = readAmount(pointsInput.value);
       if (order === null || points === null) {
         result.textContent = '';
-        working.hidden = true;
-        orderPart.textContent = '';
-        pointsPart.textContent = '';
+        reason.textContent = '';
         reason.hidden = true;
         return;
       }
@@ -173,18 +164,16 @@
       const discount = belowOrderMinimum || belowPointsMinimum ? 0 : Math.min(fromOrder, fromPoints);
       if (![fromOrder, fromPoints, discount].every(Number.isFinite) || discount < 0) {
         result.textContent = '';
-        working.hidden = true;
-        orderPart.textContent = '';
-        pointsPart.textContent = '';
-        minimumNote.hidden = true;
+        reason.textContent = '';
+        reason.hidden = true;
         return;
       }
       result.textContent = formatWhole(discount);
-      orderPart.textContent = formatWhole(fromOrder);
-      pointsPart.textContent = formatWhole(fromPoints);
-      reason.textContent = belowOrderMinimum ? 'الأوردر أقل من ٥٠' : (belowPointsMinimum ? 'النقاط أقل من ٥٠٠' : '');
-      reason.hidden = !belowOrderMinimum && !belowPointsMinimum;
-      working.hidden = false;
+      const note = belowOrderMinimum
+        ? 'الخصم ٠ لأن الأوردر أقل من ٥٠'
+        : (belowPointsMinimum ? 'الخصم ٠ لأن النقاط أقل من ٥٠٠' : '');
+      reason.textContent = note;
+      reason.hidden = note === '';
     }
 
     orderInput.addEventListener('input', update);
