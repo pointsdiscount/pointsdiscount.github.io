@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>حاسبة النقاط</title>
+  <style>
+:root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      color: #17202a;
+      background: #f5f6f8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px 16px;
+      display: grid;
+      place-items: center;
+    }
+    main {
+      width: min(100%, 440px);
+      padding: 24px;
+      border: 1px solid #e2e6eb;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 8px 28px rgb(23 32 42 / 6%);
+    }
+    h1 {
+      margin: 0 0 24px;
+      font-size: clamp(1.5rem, 5vw, 1.9rem);
+      line-height: 1.3;
+      font-weight: 700;
+    }
+    .field { margin-bottom: 18px; }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    input {
+      width: 100%;
+      min-height: 54px;
+      padding: 12px 14px;
+      border: 1px solid #cbd2da;
+      border-radius: 10px;
+      background: #fff;
+      color: inherit;
+      font: inherit;
+      font-size: 1.15rem;
+      direction: ltr;
+      text-align: right;
+    }
+    input:focus-visible, button:focus-visible {
+      outline: 3px solid #9dc4ff;
+      outline-offset: 2px;
+    }
+    .result-box {
+      margin-top: 24px;
+      padding: 18px 16px;
+      border-radius: 12px;
+      background: #f2f6fb;
+      text-align: center;
+    }
+    .result-label {
+      margin: 0 0 6px;
+      color: #526170;
+      font-size: .95rem;
+    }
+    output {
+      display: block;
+      min-height: 1.2em;
+      color: #17202a;
+      font-size: clamp(2.6rem, 14vw, 3.5rem);
+      line-height: 1.15;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+    }
+    .working {
+      margin: 12px 0 0;
+      color: #697684;
+      font-size: .82rem;
+      line-height: 1.8;
+    }
+    .working[hidden] { display: none; }
+    .reset {
+      width: 100%;
+      min-height: 50px;
+      margin-top: 20px;
+      border: 1px solid #cbd2da;
+      border-radius: 10px;
+      background: #fff;
+      color: #273746;
+      font: inherit;
+      font-size: 1rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .reset:hover { background: #f7f8fa; }
+    @media (max-width: 360px) {
+      body { padding: 16px 12px; }
+      main { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>حاسبة النقاط</h1>
+    <div class="field">
+      <label for="order-total">إجمالي الأوردر</label>
+      <input id="order-total" type="text" inputmode="decimal" autocomplete="off" aria-label="إجمالي الأوردر">
+    </div>
+    <div class="field">
+      <label for="customer-points">نقاط العميل</label>
+      <input id="customer-points" type="text" inputmode="decimal" autocomplete="off" aria-label="نقاط العميل">
+    </div>
+    <section class="result-box" aria-live="polite" aria-atomic="true">
+      <p class="result-label">الخصم</p>
+      <output id="result"></output>
+      <p id="working" class="working" hidden>
+        <span>الأوردر بعد التقريب لأسفل: <bdi id="order-part"></bdi></span><br>
+        <span>النقاط بعد التقريب لأسفل: <bdi id="points-part"></bdi></span><br>
+        <span id="reason" hidden></span>
+      </p>
+    </section>
+    <button id="reset" class="reset" type="button">مسح</button>
+  </main>
+  <script>
+    const orderInput = document.getElementById('order-total');
+    const pointsInput = document.getElementById('customer-points');
+    const result = document.getElementById('result');
+    const working = document.getElementById('working');
+    const orderPart = document.getElementById('order-part');
+    const pointsPart = document.getElementById('points-part');
+    const reason = document.getElementById('reason');
+
+    function readAmount(value) {
+      const normalized = value
+        .trim()
+        .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 1632))
+        .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 1776))
+        .replace(/[٬,]/g, '')
+        .replace(/[٫]/g, '.')
+        .trim();
+      if (!normalized) return null;
+      const amount = Number(normalized);
+      return Number.isFinite(amount) && amount >= 0 ? amount : null;
+    }
+
+    const formatWhole = value => new Intl.NumberFormat('ar-EG', {
+      maximumFractionDigits: 0
+    }).format(value);
+
+    function update() {
+      const order = readAmount(orderInput.value);
+      const points = readAmount(pointsInput.value);
+      if (order === null || points === null) {
+        result.textContent = '';
+        working.hidden = true;
+        orderPart.textContent = '';
+        pointsPart.textContent = '';
+        reason.hidden = true;
+        return;
+      }
+      const fromOrder = Math.floor(order * 0.1);
+      const fromPoints = Math.floor(points / 100);
+      const belowOrderMinimum = order < 50;
+      const belowPointsMinimum = points < 500;
+      const discount = belowOrderMinimum || belowPointsMinimum ? 0 : Math.min(fromOrder, fromPoints);
+      if (![fromOrder, fromPoints, discount].every(Number.isFinite) || discount < 0) {
+        result.textContent = '';
+        working.hidden = true;
+        orderPart.textContent = '';
+        pointsPart.textContent = '';
+        minimumNote.hidden = true;
+        return;
+      }
+      result.textContent = formatWhole(discount);
+      orderPart.textContent = formatWhole(fromOrder);
+      pointsPart.textContent = formatWhole(fromPoints);
+      reason.textContent = belowOrderMinimum ? 'الأوردر أقل من ٥٠' : (belowPointsMinimum ? 'النقاط أقل من ٥٠٠' : '');
+      reason.hidden = !belowOrderMinimum && !belowPointsMinimum;
+      working.hidden = false;
+    }
+
+    orderInput.addEventListener('input', update);
+    pointsInput.addEventListener('input', update);
+    document.getElementById('reset').addEventListener('click', () => {
+      orderInput.value = '';
+      pointsInput.value = '';
+      update();
+    });
+  </script>
+</body>
+</html>
