@@ -101,6 +101,7 @@
       color: #697684;
       font-size: .9rem;
       line-height: 1.8;
+      white-space: pre-line;
     }
     .minimum-reason[hidden] { display: none; }
     .point-details {
@@ -195,13 +196,26 @@
       reason.hidden = true;
     }
 
-    function showResult(discount, points, note = '') {
+    function showResult(discount, points) {
       result.textContent = formatWhole(discount);
       const deducted = discount * 100;
       pointsDeducted.textContent = `تم خصم ${formatWhole(deducted)} نقطة`;
       pointsRemaining.textContent = `النقاط المتبقية: ${formatWhole(points - deducted)}`;
-      reason.textContent = note;
-      reason.hidden = note === '';
+      reason.textContent = '';
+      reason.hidden = true;
+    }
+
+    function showBlocked(points, reasons, keepPointDetails = false) {
+      result.textContent = '';
+      if (keepPointDetails) {
+        pointsDeducted.textContent = `تم خصم ${formatWhole(0)} نقطة`;
+        pointsRemaining.textContent = `النقاط المتبقية: ${formatWhole(points)}`;
+      } else {
+        pointsDeducted.textContent = '';
+        pointsRemaining.textContent = '';
+      }
+      reason.textContent = reasons.join('\n');
+      reason.hidden = reasons.length === 0;
     }
 
     function update() {
@@ -221,9 +235,9 @@
         return;
       }
 
-      const minimumNote = belowOrderMinimum
-        ? 'الخصم ٠ لأن الأوردر أقل من ٥٠'
-        : (belowPointsMinimum ? 'الخصم ٠ لأن النقاط أقل من ٥٠٠' : '');
+      const minimumReasons = [];
+      if (belowOrderMinimum) minimumReasons.push('الخصم ٠ لأن الأوردر أقل من ٥٠');
+      if (belowPointsMinimum) minimumReasons.push('الخصم ٠ لأن النقاط أقل من ٥٠٠');
 
       if (manualToggle.checked && requestedInput.value.trim() !== '') {
         const requestedAmount = readAmount(requestedInput.value);
@@ -238,32 +252,33 @@
           clearResult();
           return;
         }
-        if (belowOrderMinimum || belowPointsMinimum) {
-          showResult(0, points, minimumNote);
-          return;
-        }
+
+        const failedReasons = minimumReasons.slice();
         if (requested > fromOrder) {
-          clearResult();
-          reason.textContent = 'لا يمكن منح الخصم المطلوب، لأنه أعلى من حد ١٠٪ من قيمة الأوردر.';
-          reason.hidden = false;
-          return;
+          failedReasons.push('الخصم المطلوب أكبر من ١٠٪ من قيمة الأوردر.');
         }
         if (requested > points / 100) {
-          clearResult();
-          reason.textContent = 'لا يمكن منح الخصم المطلوب، لأنه أكثر من النقاط التي تسمح بها نقاط العميل.';
-          reason.hidden = false;
+          failedReasons.push('نقاط العميل لا تكفي للخصم المطلوب.');
+        }
+        if (failedReasons.length > 0) {
+          showBlocked(points, failedReasons, minimumReasons.length > 0);
           return;
         }
         showResult(requested, points);
         return;
       }
 
-      const discount = belowOrderMinimum || belowPointsMinimum ? 0 : Math.min(fromOrder, fromPoints);
+      if (minimumReasons.length > 0) {
+        showBlocked(points, minimumReasons, true);
+        return;
+      }
+
+      const discount = Math.min(fromOrder, fromPoints);
       if (!Number.isFinite(discount) || discount < 0) {
         clearResult();
         return;
       }
-      showResult(discount, points, minimumNote);
+      showResult(discount, points);
     }
 
     function setManualVisibility() {
