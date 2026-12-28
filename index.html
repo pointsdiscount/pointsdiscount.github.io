@@ -87,6 +87,12 @@
       line-height: 1.8;
     }
     .minimum-reason[hidden] { display: none; }
+    .point-details {
+      margin: 4px 0 0;
+      color: #697684;
+      font-size: .82rem;
+      line-height: 1.8;
+    }
     .reset {
       width: 100%;
       min-height: 50px;
@@ -121,6 +127,8 @@
     <section class="result-box" aria-live="polite" aria-atomic="true">
       <p class="result-label">الخصم</p>
       <output id="result"></output>
+      <p id="points-deducted" class="point-details"></p>
+      <p id="points-remaining" class="point-details"></p>
       <p id="minimum-reason" class="minimum-reason" hidden></p>
     </section>
     <button id="reset" class="reset" type="button">مسح</button>
@@ -129,6 +137,8 @@
     const orderInput = document.getElementById('order-total');
     const pointsInput = document.getElementById('customer-points');
     const result = document.getElementById('result');
+    const pointsDeducted = document.getElementById('points-deducted');
+    const pointsRemaining = document.getElementById('points-remaining');
     const reason = document.getElementById('minimum-reason');
 
     function readAmount(value) {
@@ -153,6 +163,8 @@
       const points = readAmount(pointsInput.value);
       if (order === null || points === null) {
         result.textContent = '';
+        pointsDeducted.textContent = '';
+        pointsRemaining.textContent = '';
         reason.textContent = '';
         reason.hidden = true;
         return;
@@ -164,11 +176,16 @@
       const discount = belowOrderMinimum || belowPointsMinimum ? 0 : Math.min(fromOrder, fromPoints);
       if (![fromOrder, fromPoints, discount].every(Number.isFinite) || discount < 0) {
         result.textContent = '';
+        pointsDeducted.textContent = '';
+        pointsRemaining.textContent = '';
         reason.textContent = '';
         reason.hidden = true;
         return;
       }
       result.textContent = formatWhole(discount);
+      const deducted = discount * 100;
+      pointsDeducted.textContent = `تم خصم ${formatWhole(deducted)} نقطة`;
+      pointsRemaining.textContent = `النقاط المتبقية: ${formatWhole(points - deducted)}`;
       const note = belowOrderMinimum
         ? 'الخصم ٠ لأن الأوردر أقل من ٥٠'
         : (belowPointsMinimum ? 'الخصم ٠ لأن النقاط أقل من ٥٠٠' : '');
