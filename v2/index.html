@@ -296,6 +296,12 @@
       update();
     }
 
+    [orderInput, pointsInput, requestedInput].forEach(input => {
+      const moveCaretToEnd = () => input.setSelectionRange(input.value.length, input.value.length);
+      input.addEventListener('focus', moveCaretToEnd);
+      input.addEventListener('click', moveCaretToEnd);
+    });
+
     orderInput.addEventListener('input', update);
     pointsInput.addEventListener('input', update);
     manualToggle.addEventListener('change', setManualVisibility);
