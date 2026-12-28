@@ -152,7 +152,7 @@
       <input id="requested-discount" type="text" inputmode="decimal" autocomplete="off" aria-label="الخصم المطلوب (بالريال)">
     </div>
     <section class="result-box" aria-live="polite" aria-atomic="true">
-      <p class="result-label">الخصم</p>
+      <p class="result-label">الخصم (ريال)</p>
       <output id="result"></output>
       <p id="points-deducted" class="point-details"></p>
       <p id="points-remaining" class="point-details"></p>
@@ -218,17 +218,12 @@
       reason.hidden = true;
     }
 
-    function showBlocked(points, reasons, keepPointDetails = false) {
-      result.textContent = '';
+    function showBlocked(points, reasons) {
+      result.textContent = formatWhole(0);
+      pointsDeducted.textContent = `تم خصم ${formatWhole(0)} نقطة`;
+      pointsRemaining.textContent = `النقاط المتبقية: ${formatWhole(points)}`;
       capNote.textContent = '';
       capNote.hidden = true;
-      if (keepPointDetails) {
-        pointsDeducted.textContent = `تم خصم ${formatWhole(0)} نقطة`;
-        pointsRemaining.textContent = `النقاط المتبقية: ${formatWhole(points)}`;
-      } else {
-        pointsDeducted.textContent = '';
-        pointsRemaining.textContent = '';
-      }
       reason.textContent = reasons.join('\n');
       reason.hidden = reasons.length === 0;
     }
