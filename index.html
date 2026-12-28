@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f6f8">
   <title>حاسبة النقاط</title>
   <style>
-:root {
+    :root {
       color-scheme: light;
       font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
       color: #17202a;
@@ -41,7 +41,7 @@
       font-size: 1rem;
       font-weight: 600;
     }
-    input {
+    input[type="text"] {
       width: 100%;
       min-height: 54px;
       padding: 12px 14px;
@@ -54,10 +54,26 @@
       direction: ltr;
       text-align: right;
     }
+    input[type="checkbox"] {
+      width: 1.15rem;
+      height: 1.15rem;
+      margin: 0;
+      accent-color: #1769aa;
+      flex: 0 0 auto;
+    }
     input:focus-visible, button:focus-visible {
       outline: 3px solid #9dc4ff;
       outline-offset: 2px;
     }
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      margin-bottom: 0;
+      cursor: pointer;
+    }
+    .manual-field[hidden] { display: none; }
     .result-box {
       margin-top: 24px;
       padding: 18px 16px;
@@ -83,8 +99,9 @@
     .minimum-reason {
       margin: 12px 0 0;
       color: #697684;
-      font-size: .82rem;
+      font-size: .9rem;
       line-height: 1.8;
+      white-space: pre-line;
     }
     .minimum-reason[hidden] { display: none; }
     .point-details {
@@ -124,11 +141,22 @@
       <label for="customer-points">نقاط العميل</label>
       <input id="customer-points" type="text" inputmode="decimal" autocomplete="off" aria-label="نقاط العميل">
     </div>
+    <div class="field">
+      <label class="toggle-label" for="manual-toggle">
+        <input id="manual-toggle" type="checkbox" aria-controls="manual-field">
+        <span>طلب خصم من العميل</span>
+      </label>
+    </div>
+    <div id="manual-field" class="field manual-field" hidden>
+      <label for="requested-discount">الخصم المطلوب (بالريال)</label>
+      <input id="requested-discount" type="text" inputmode="decimal" autocomplete="off" aria-label="الخصم المطلوب (بالريال)">
+    </div>
     <section class="result-box" aria-live="polite" aria-atomic="true">
-      <p class="result-label">الخصم</p>
+      <p class="result-label">الخصم (ريال)</p>
       <output id="result"></output>
       <p id="points-deducted" class="point-details"></p>
       <p id="points-remaining" class="point-details"></p>
+      <p id="cap-note" class="point-details" hidden></p>
       <p id="minimum-reason" class="minimum-reason" hidden></p>
     </section>
     <button id="reset" class="reset" type="button">مسح</button>
@@ -136,9 +164,13 @@
   <script>
     const orderInput = document.getElementById('order-total');
     const pointsInput = document.getElementById('customer-points');
+    const manualToggle = document.getElementById('manual-toggle');
+    const manualField = document.getElementById('manual-field');
+    const requestedInput = document.getElementById('requested-discount');
     const result = document.getElementById('result');
     const pointsDeducted = document.getElementById('points-deducted');
     const pointsRemaining = document.getElementById('points-remaining');
+    const capNote = document.getElementById('cap-note');
     const reason = document.getElementById('minimum-reason');
 
     function readAmount(value) {
@@ -154,50 +186,132 @@
       return Number.isFinite(amount) && amount >= 0 ? amount : null;
     }
 
-    const formatWhole = value => new Intl.NumberFormat('ar-EG', {
-      maximumFractionDigits: 0
+    const formatWhole = value => new Intl.NumberFormat('en-US', {
+      maximumFractionDigits: 0,
+      useGrouping: false,
     }).format(value);
+
+    function clearResult() {
+      result.textContent = '';
+      pointsDeducted.textContent = '';
+      pointsRemaining.textContent = '';
+      capNote.textContent = '';
+      capNote.hidden = true;
+      reason.textContent = '';
+      reason.hidden = true;
+    }
+
+    function showResult(discount, points, order) {
+      result.textContent = formatWhole(discount);
+      const deducted = discount * 100;
+      const remaining = points - deducted;
+      pointsDeducted.textContent = `تم خصم ${formatWhole(deducted)} نقطة`;
+      pointsRemaining.textContent = `النقاط المتبقية: ${formatWhole(remaining)}`;
+      const cap = Math.floor(order * 0.1);
+      const pointsCap = Math.floor(points / 100);
+      const capLimited = discount === cap && cap < pointsCap && remaining > 0;
+      capNote.textContent = capLimited
+        ? '- لم يتم خصم جميع النقاط لأن الحد الأقصى للخصم 10٪ فقط'
+        : '';
+      capNote.hidden = !capLimited;
+      reason.textContent = '';
+      reason.hidden = true;
+    }
+
+    function showBlocked(points, reasons) {
+      result.textContent = formatWhole(0);
+      pointsDeducted.textContent = `تم خصم ${formatWhole(0)} نقطة`;
+      pointsRemaining.textContent = `النقاط المتبقية: ${formatWhole(points)}`;
+      capNote.textContent = '';
+      capNote.hidden = true;
+      reason.textContent = reasons.join('\n');
+      reason.hidden = reasons.length === 0;
+    }
 
     function update() {
       const order = readAmount(orderInput.value);
       const points = readAmount(pointsInput.value);
       if (order === null || points === null) {
-        result.textContent = '';
-        pointsDeducted.textContent = '';
-        pointsRemaining.textContent = '';
-        reason.textContent = '';
-        reason.hidden = true;
+        clearResult();
         return;
       }
+
       const fromOrder = Math.floor(order * 0.1);
       const fromPoints = Math.floor(points / 100);
       const belowOrderMinimum = order < 50;
       const belowPointsMinimum = points < 500;
-      const discount = belowOrderMinimum || belowPointsMinimum ? 0 : Math.min(fromOrder, fromPoints);
-      if (![fromOrder, fromPoints, discount].every(Number.isFinite) || discount < 0) {
-        result.textContent = '';
-        pointsDeducted.textContent = '';
-        pointsRemaining.textContent = '';
-        reason.textContent = '';
-        reason.hidden = true;
+      if (![fromOrder, fromPoints].every(Number.isFinite)) {
+        clearResult();
         return;
       }
-      result.textContent = formatWhole(discount);
-      const deducted = discount * 100;
-      pointsDeducted.textContent = `تم خصم ${formatWhole(deducted)} نقطة`;
-      pointsRemaining.textContent = `النقاط المتبقية: ${formatWhole(points - deducted)}`;
-      const note = belowOrderMinimum
-        ? 'الخصم ٠ لأن الأوردر أقل من ٥٠'
-        : (belowPointsMinimum ? 'الخصم ٠ لأن النقاط أقل من ٥٠٠' : '');
-      reason.textContent = note;
-      reason.hidden = note === '';
+
+      const minimumReasons = [];
+      if (belowOrderMinimum) minimumReasons.push('- الخصم 0 لأن الأوردر أقل من 50');
+      if (belowPointsMinimum) minimumReasons.push('- الخصم 0 لأن النقاط أقل من 500');
+
+      if (manualToggle.checked && requestedInput.value.trim() !== '') {
+        const requestedAmount = readAmount(requestedInput.value);
+        if (requestedAmount === null) {
+          clearResult();
+          reason.textContent = 'أدخل رقمًا صالحًا للخصم المطلوب.';
+          reason.hidden = false;
+          return;
+        }
+        const requested = Math.floor(requestedAmount);
+        if (!Number.isFinite(requested) || requested < 0) {
+          clearResult();
+          return;
+        }
+
+        const failedReasons = minimumReasons.slice();
+        if (requested > fromOrder) {
+          failedReasons.push('- الخصم المطلوب أكبر من 10٪ من قيمة الأوردر.');
+        }
+        if (requested > points / 100) {
+          failedReasons.push('- نقاط العميل لا تكفي للخصم المطلوب.');
+        }
+        if (failedReasons.length > 0) {
+          showBlocked(points, failedReasons, minimumReasons.length > 0);
+          return;
+        }
+        showResult(requested, points, order);
+        return;
+      }
+
+      if (minimumReasons.length > 0) {
+        showBlocked(points, minimumReasons, true);
+        return;
+      }
+
+      const discount = Math.min(fromOrder, fromPoints);
+      if (!Number.isFinite(discount) || discount < 0) {
+        clearResult();
+        return;
+      }
+      showResult(discount, points, order);
     }
+
+    function setManualVisibility() {
+      manualField.hidden = !manualToggle.checked;
+      update();
+    }
+
+    [orderInput, pointsInput, requestedInput].forEach(input => {
+      const moveCaretToEnd = () => input.setSelectionRange(input.value.length, input.value.length);
+      input.addEventListener('focus', moveCaretToEnd);
+      input.addEventListener('click', moveCaretToEnd);
+    });
 
     orderInput.addEventListener('input', update);
     pointsInput.addEventListener('input', update);
+    manualToggle.addEventListener('change', setManualVisibility);
+    requestedInput.addEventListener('input', update);
     document.getElementById('reset').addEventListener('click', () => {
       orderInput.value = '';
       pointsInput.value = '';
+      requestedInput.value = '';
+      manualToggle.checked = false;
+      manualField.hidden = true;
       update();
     });
   </script>
