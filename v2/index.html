@@ -186,8 +186,9 @@
       return Number.isFinite(amount) && amount >= 0 ? amount : null;
     }
 
-    const formatWhole = value => new Intl.NumberFormat('ar-EG', {
-      maximumFractionDigits: 0
+    const formatWhole = value => new Intl.NumberFormat('en-US', {
+      maximumFractionDigits: 0,
+      useGrouping: false,
     }).format(value);
 
     function clearResult() {
@@ -210,7 +211,7 @@
       const pointsCap = Math.floor(points / 100);
       const capLimited = discount === cap && cap < pointsCap && remaining > 0;
       capNote.textContent = capLimited
-        ? '- لم يتم خصم جميع النقاط لأن الحد الأقصى للخصم ١٠٪ فقط'
+        ? '- لم يتم خصم جميع النقاط لأن الحد الأقصى للخصم 10٪ فقط'
         : '';
       capNote.hidden = !capLimited;
       reason.textContent = '';
@@ -250,8 +251,8 @@
       }
 
       const minimumReasons = [];
-      if (belowOrderMinimum) minimumReasons.push('- الخصم ٠ لأن الأوردر أقل من ٥٠');
-      if (belowPointsMinimum) minimumReasons.push('- الخصم ٠ لأن النقاط أقل من ٥٠٠');
+      if (belowOrderMinimum) minimumReasons.push('- الخصم 0 لأن الأوردر أقل من 50');
+      if (belowPointsMinimum) minimumReasons.push('- الخصم 0 لأن النقاط أقل من 500');
 
       if (manualToggle.checked && requestedInput.value.trim() !== '') {
         const requestedAmount = readAmount(requestedInput.value);
@@ -269,7 +270,7 @@
 
         const failedReasons = minimumReasons.slice();
         if (requested > fromOrder) {
-          failedReasons.push('- الخصم المطلوب أكبر من ١٠٪ من قيمة الأوردر.');
+          failedReasons.push('- الخصم المطلوب أكبر من 10٪ من قيمة الأوردر.');
         }
         if (requested > points / 100) {
           failedReasons.push('- نقاط العميل لا تكفي للخصم المطلوب.');
